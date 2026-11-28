@@ -1,0 +1,4 @@
+# The TEI Dockerfiles COPY nothing from the build context (weights download
+# from the Hub, the router builds from git), so keep the context minimal.
+.git/
+.opencode/

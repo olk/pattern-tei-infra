@@ -1,6 +1,6 @@
 [Unit]
 Description=Shared TEI sidecars for pattern MCP servers
-Documentation=https://github.com/olk/pattern-tei-infa
+Documentation=https://github.com/olk/pattern-tei-infra
 Requires=docker.service
 After=docker.service network-online.target
 Wants=network-online.target
@@ -10,6 +10,11 @@ Type=oneshot
 RemainAfterExit=yes
 User=graemer
 WorkingDirectory=/etc/pattern-tei-infra
+# Optional local overrides. CPU lane: a one-line file containing
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.cpu.yml
+# Compose resolves the relative names against WorkingDirectory; when the file
+# (or the variable) is absent, compose defaults to docker-compose.yml (GPU lane).
+EnvironmentFile=-/etc/pattern-tei-infra/.env
 ExecStartPre=/usr/bin/docker compose config --quiet
 ExecStart=/usr/bin/docker compose up -d --remove-orphans
 ExecReload=/usr/bin/docker compose up -d --remove-orphans
