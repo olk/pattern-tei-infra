@@ -28,8 +28,9 @@
 #   # in /etc/pattern-tei-infra/.env — see pattern-tei-infra.service)
 #
 # Image overrides (for registry-based deploys):
-#   TEI_IMAGE=olkowa/pattern-tei-embed-gpu:0.1.0 TEI_RERANK_IMAGE=olkowa/pattern-tei-rerank-gpu:0.1.0 \
+#   TEI_IMAGE=olkowa/pattern-tei-embed-gpu:1.2.0 TEI_RERANK_IMAGE=olkowa/pattern-tei-rerank-gpu:1.2.0 \
 #     docker compose up -d
+#   (CPU lane: TEI_IMAGE_CPU / TEI_RERANK_IMAGE_CPU with the -cpu repos, plus -f docker-compose.cpu.yml)
 
 name: pattern-tei-infra
 

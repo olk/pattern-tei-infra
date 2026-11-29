@@ -48,7 +48,7 @@ make docker-build-tei-cpu   # CPU pair (runs anywhere)
 make docker-build-all       # both pairs
 ```
 
-Each image is tagged `:$(VERSION)` (default `0.1.0`, override with
+Each image is tagged `:$(VERSION)` (default `1.2.0`, override with
 `VERSION=x.y.z`) and `:latest`. Build args: `EMBED_MODEL_REPO`,
 `EMBED_POOLING`, `EMBED_DTYPE`, `EMBED_TEI_BASE` / `EMBED_TEI_BASE_CPU`,
 `CUDA_COMPUTE_CAP` (see `Makefile`). A HuggingFace token for higher rate
@@ -56,10 +56,10 @@ limits is read from `~/.cache/hf_token` (raw token, no `key=value`) via a
 BuildKit secret — never baked into a layer; anonymous download works for the
 pinned public repos. Override with `HF_TOKEN_FILE=...`.
 
-Only the `-gpu` pair is published:
+Both pairs are published (the lane suffix stays in the repo name):
 
 ```bash
-make docker-publish-tei     # builds, then pushes to Docker Hub + GHCR as olkowa/pattern-tei-{embed,rerank}-gpu
+make docker-publish-tei     # builds, then pushes to Docker Hub + GHCR as olkowa/pattern-tei-{embed,rerank}-{gpu,cpu}
 ```
 
 ## Start / stop
@@ -82,9 +82,14 @@ sudo systemctl enable --now pattern-tei-infra.service
 Registry-based deploy (no local build):
 
 ```bash
-TEI_IMAGE=olkowa/pattern-tei-embed-gpu:0.1.0 \
-TEI_RERANK_IMAGE=olkowa/pattern-tei-rerank-gpu:0.1.0 \
+# GPU lane:
+TEI_IMAGE=olkowa/pattern-tei-embed-gpu:1.2.0 \
+TEI_RERANK_IMAGE=olkowa/pattern-tei-rerank-gpu:1.2.0 \
   docker compose up -d
+# CPU lane:
+TEI_IMAGE_CPU=olkowa/pattern-tei-embed-cpu:1.2.0 \
+TEI_RERANK_IMAGE_CPU=olkowa/pattern-tei-rerank-cpu:1.2.0 \
+  docker compose -f docker-compose.yml -f docker-compose.cpu.yml up -d
 ```
 
 ### CPU lane

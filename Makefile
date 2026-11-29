@@ -3,12 +3,13 @@ COMPOSE := docker compose -f docker-compose.yml
 COMPOSE_CPU := docker compose -f docker-compose.yml -f docker-compose.cpu.yml
 
 # Release tag for the :$(VERSION) image tags (and the registry pushes).
-VERSION ?= 0.1.0
+VERSION ?= 1.2.0
 
 # Local image names: the lane is part of the NAME, never the tag. The -gpu
 # pair (CUDA) and the -cpu pair (candle) both carry :$(VERSION) and :latest;
-# the compose files default to :latest. Only the -gpu pair is published,
-# under the same $(VERSION).
+# the compose files default to :latest. Both pairs are published to Docker
+# Hub + GHCR under the same $(VERSION), keeping the -gpu/-cpu suffix in the
+# repo name.
 TEI_EMBED_IMAGE_GPU  := pattern-tei-embed-gpu
 TEI_RERANK_IMAGE_GPU := pattern-tei-rerank-gpu
 TEI_EMBED_IMAGE_CPU  := pattern-tei-embed-cpu
@@ -17,6 +18,10 @@ TEI_EMBED_HUB_REPO   := olkowa/pattern-tei-embed-gpu
 TEI_EMBED_GHCR_REPO  := ghcr.io/olk/pattern-tei-embed-gpu
 TEI_RERANK_HUB_REPO  := olkowa/pattern-tei-rerank-gpu
 TEI_RERANK_GHCR_REPO := ghcr.io/olk/pattern-tei-rerank-gpu
+TEI_EMBED_HUB_REPO_CPU   := olkowa/pattern-tei-embed-cpu
+TEI_EMBED_GHCR_REPO_CPU  := ghcr.io/olk/pattern-tei-embed-cpu
+TEI_RERANK_HUB_REPO_CPU  := olkowa/pattern-tei-rerank-cpu
+TEI_RERANK_GHCR_REPO_CPU := ghcr.io/olk/pattern-tei-rerank-cpu
 
 EMBED_MODEL_REPO   ?= Qwen/Qwen3-Embedding-0.6B
 EMBED_POOLING      ?= last-token
@@ -96,11 +101,13 @@ docker-build-tei-cpu: docker-build-tei-embed-cpu docker-build-tei-rerank-cpu ## 
 
 docker-build-all: docker-build-tei docker-build-tei-cpu ## Build every image: GPU pair + CPU pair
 
-docker-publish-tei: docker-build-tei ## Push both GPU TEI images to Docker Hub + GHCR
+docker-publish-tei: docker-build-all ## Push all four TEI images to Docker Hub + GHCR
 	docker login -u olkowa
 	docker login ghcr.io -u olk
 	$(call publish-image,$(TEI_EMBED_IMAGE_GPU),$(TEI_EMBED_HUB_REPO),$(TEI_EMBED_GHCR_REPO))
 	$(call publish-image,$(TEI_RERANK_IMAGE_GPU),$(TEI_RERANK_HUB_REPO),$(TEI_RERANK_GHCR_REPO))
+	$(call publish-image,$(TEI_EMBED_IMAGE_CPU),$(TEI_EMBED_HUB_REPO_CPU),$(TEI_EMBED_GHCR_REPO_CPU))
+	$(call publish-image,$(TEI_RERANK_IMAGE_CPU),$(TEI_RERANK_HUB_REPO_CPU),$(TEI_RERANK_GHCR_REPO_CPU))
 	docker logout ghcr.io
 
 docker-up-gpu: ## Start the shared stack on the GPU pair (requires make docker-build-tei once)
