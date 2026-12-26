@@ -1,0 +1,20 @@
+{{- /* Reranker Service. Name matches the compose service/container name so
+       consumers call http://pattern-tei-rerank:8080
+       (pattern-tei-infra/docker-compose.yml:76,96-98,119). */ -}}
+{{- $labelsArgs := dict "root" $ "name" .Values.rerank.name "component" "rerank" -}}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Values.rerank.name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "pattern-tei-infra.labels" $labelsArgs | nindent 4 }}
+spec:
+  type: {{ .Values.rerank.service.type }}
+  selector:
+    {{- include "pattern-tei-infra.selectorLabels" $labelsArgs | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ .Values.rerank.service.port }}
+      targetPort: http
+      protocol: TCP

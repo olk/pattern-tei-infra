@@ -1,0 +1,203 @@
+# pattern-tei-infra values.
+# No Secret resources or credentials are included; all images come from public Docker Hub repositories.
+# Defaults reproduce the GPU lane of pattern-tei-infra/docker-compose.yml.
+# Single chart-wide switch: lane: gpu (default) or cpu.
+#   gpu -> -gpu image repo, nvidia.com/gpu: <gpuCount>, runtimeClassName
+#   cpu -> -cpu image repo, no nvidia.com/gpu limit, no runtimeClassName
+# embed.lane / rerank.lane optionally override it for one workload.
+# CPU lane consumers must cap their embedder client batch at 4
+# (pattern-tei-infra/docker-compose.cpu.yml:11-14).
+
+# The chart must be installed into this namespace (`helm ... -n ai`).
+# The Deployment templates' validate include fails the render when .Release.Namespace differs.
+namespace: ai
+
+# Chart-wide compute lane: "gpu" (default) or "cpu". Applies to both workloads
+# unless embed.lane / rerank.lane overrides it.
+lane: gpu
+
+# Optional imagePullSecrets for both pods (published Docker Hub images are public).
+imagePullSecrets: []
+
+embed:
+  # pattern-tei-infra/docker-compose.yml:38 (service/container name).
+  # Also used as the Service name so in-cluster DNS is pattern-tei-embed.ai.svc.
+  name: pattern-tei-embed
+  # Compose declares no replicas; 1 is a chart assumption.
+  replicaCount: 1
+  # GPU pods cannot always surge onto a one-GPU node; Recreate is a chart assumption.
+  strategy:
+    type: Recreate
+  # Optional per-workload override of the chart-wide `lane` ("gpu" or "cpu").
+  # Empty (default) inherits the top-level lane. Selects the image repository,
+  # adds/removes nvidia.com/gpu in limits, and controls runtimeClassName.
+  lane: ""
+  # RuntimeClass injected when lane=gpu; omitted for lane=cpu.
+  # "nvidia" exists on this cluster; set "" if the GPU runtime is the cluster default.
+  runtimeClassName: nvidia
+  # nvidia.com/gpu count added to limits when lane=gpu; ignored for lane=cpu.
+  gpuCount: 1
+  image:
+    # Docker Hub repositories per lane: pattern-tei-infra/Makefile:17,21;
+    # README.md:86,90 (both lanes publish tag 1.2.0).
+    gpuRepository: docker.io/olkowa/pattern-tei-embed-gpu
+    cpuRepository: docker.io/olkowa/pattern-tei-embed-cpu
+    # Pinned to the published release tag: README.md:51,86; Makefile:6.
+    # The compose default fallback is pattern-tei-embed-gpu:latest (docker-compose.yml:39).
+    tag: "1.2.0"
+    pullPolicy: IfNotPresent
+  # Mirrors PORT in the compose environment block (docker-compose.yml:68).
+  containerPort: 8080
+  service:
+    # ClusterIP only: expose to other pods in the cluster (request scope).
+    type: ClusterIP
+    # Consumers already call :8080 (docker-compose.yml:96-98).
+    port: 8080
+  # Compose environment block: pattern-tei-infra/docker-compose.yml:54-68.
+  # Keep env.PORT equal to containerPort.
+  env:
+    HF_HUB_OFFLINE: "1"
+    HUGGINGFACE_HUB_CACHE: "/data"
+    MAX_CONCURRENT_REQUESTS: "32"
+    MAX_BATCH_TOKENS: "8192"
+    MAX_CLIENT_BATCH_SIZE: "32"
+    AUTO_TRUNCATE: "true"
+    WARMUP_TOKENS: "0"
+    PROMETHEUS_PORT: "0"
+    HOSTNAME: "0.0.0.0"
+    PORT: "8080"
+  # Compose reserves only the GPU via CDI (docker-compose.yml:45-52).
+  # CPU/memory values are chart assumptions. The lane switch adds
+  # nvidia.com/gpu: <gpuCount> to limits for lane=gpu only.
+  resources:
+    requests:
+      cpu: "1"
+      memory: 4Gi
+    limits:
+      cpu: "4"
+      memory: 8Gi
+  # Compose healthcheck uses /health with start_period 120s and retries 5
+  # (pattern-tei-infra/docker-compose.yml:69-74). startupProbe budgets the
+  # start_period plus the 5 x 30s retry interval: 270s (27 x 10s), so a slow
+  # first model load (including one-time PTX JIT) is not killed at 120s.
+  startupProbe:
+    httpGet:
+      path: /health
+      port: http
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 27
+  # TEI queues /health behind the active backend batch, so readiness waits up
+  # to 60s instead of the compose healthcheck's 5s timeout.
+  readinessProbe:
+    httpGet:
+      path: /health
+      port: http
+    periodSeconds: 30
+    timeoutSeconds: 60
+    failureThreshold: 5
+  # Liveness checks only the TCP listener so a long inference batch cannot
+  # cause a kubelet restart.
+  livenessProbe:
+    tcpSocket:
+      port: http
+    periodSeconds: 30
+    timeoutSeconds: 5
+    failureThreshold: 5
+  podAnnotations: {}
+  podLabels: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}
+
+rerank:
+  # pattern-tei-infra/docker-compose.yml:76 (service/container name).
+  # Also used as the Service name so in-cluster DNS is pattern-tei-rerank.ai.svc.
+  name: pattern-tei-rerank
+  # Compose declares no replicas; 1 is a chart assumption.
+  replicaCount: 1
+  # GPU pods cannot always surge onto a one-GPU node; Recreate is a chart assumption.
+  strategy:
+    type: Recreate
+  # Optional per-workload override of the chart-wide `lane` ("gpu" or "cpu").
+  # Empty (default) inherits the top-level lane. Selects the image repository,
+  # adds/removes nvidia.com/gpu in limits, and controls runtimeClassName.
+  lane: ""
+  # RuntimeClass injected when lane=gpu; omitted for lane=cpu.
+  # "nvidia" exists on this cluster; set "" if the GPU runtime is the cluster default.
+  runtimeClassName: nvidia
+  # nvidia.com/gpu count added to limits when lane=gpu; ignored for lane=cpu.
+  gpuCount: 1
+  image:
+    # Docker Hub repositories per lane: pattern-tei-infra/Makefile:19,23;
+    # README.md:87,91 (both lanes publish tag 1.2.0).
+    gpuRepository: docker.io/olkowa/pattern-tei-rerank-gpu
+    cpuRepository: docker.io/olkowa/pattern-tei-rerank-cpu
+    # Pinned to the published release tag: README.md:51,87; Makefile:6.
+    # The compose default fallback is pattern-tei-rerank-gpu:latest (docker-compose.yml:77).
+    tag: "1.2.0"
+    pullPolicy: IfNotPresent
+  # Mirrors PORT in the compose environment block (docker-compose.yml:119).
+  containerPort: 8080
+  service:
+    # ClusterIP only: expose to other pods in the cluster (request scope).
+    type: ClusterIP
+    # Consumers already call http://pattern-tei-rerank:8080 (docker-compose.yml:96-98).
+    port: 8080
+  # Compose environment block: pattern-tei-infra/docker-compose.yml:90-119.
+  # Keep env.PORT equal to containerPort; MAX_BATCH_TOKENS is the compose
+  # OOM guard override (8192, not the image default 16384).
+  env:
+    HF_HUB_OFFLINE: "1"
+    HUGGINGFACE_HUB_CACHE: "/data"
+    MAX_CONCURRENT_REQUESTS: "64"
+    MAX_BATCH_TOKENS: "8192"
+    MAX_CLIENT_BATCH_SIZE: "48"
+    AUTO_TRUNCATE: "true"
+    WARMUP_TOKENS: "0"
+    PROMETHEUS_PORT: "0"
+    HOSTNAME: "0.0.0.0"
+    PORT: "8080"
+  # Compose reserves only the GPU via CDI (docker-compose.yml:81-88).
+  # CPU/memory values are chart assumptions. The lane switch adds
+  # nvidia.com/gpu: <gpuCount> to limits for lane=gpu only.
+  resources:
+    requests:
+      cpu: "1"
+      memory: 4Gi
+    limits:
+      cpu: "4"
+      memory: 8Gi
+  # Compose healthcheck uses /health with start_period 60s and retries 5
+  # (pattern-tei-infra/docker-compose.yml:120-125). startupProbe budgets the
+  # start_period plus the 5 x 30s retry interval: 210s (21 x 10s), so a slow
+  # first model load is not killed at 60s.
+  startupProbe:
+    httpGet:
+      path: /health
+      port: http
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 21
+  # TEI queues /health behind the active backend batch, so readiness waits up
+  # to 60s instead of the compose healthcheck's 5s timeout.
+  readinessProbe:
+    httpGet:
+      path: /health
+      port: http
+    periodSeconds: 30
+    timeoutSeconds: 60
+    failureThreshold: 5
+  # Liveness checks only the TCP listener so a long inference batch cannot
+  # cause a kubelet restart.
+  livenessProbe:
+    tcpSocket:
+      port: http
+    periodSeconds: 30
+    timeoutSeconds: 5
+    failureThreshold: 5
+  podAnnotations: {}
+  podLabels: {}
+  nodeSelector: {}
+  tolerations: []
+  affinity: {}

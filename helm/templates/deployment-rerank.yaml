@@ -1,0 +1,83 @@
+{{- include "pattern-tei-infra.validate" . -}}
+{{- /* Reranker Deployment. lane: gpu (default) uses docker.io/olkowa/pattern-tei-rerank-gpu:1.2.0
+       (README.md:87); lane: cpu uses docker.io/olkowa/pattern-tei-rerank-cpu:1.2.0 (README.md:91). */ -}}
+{{- $lane := default .Values.lane .Values.rerank.lane -}}
+{{- $labelsArgs := dict "root" $ "name" .Values.rerank.name "component" "rerank" -}}
+{{- $imageRepository := include "pattern-tei-infra.laneImage" (dict "component" "rerank" "workload" .Values.rerank "lane" $lane) -}}
+{{- $resources := include "pattern-tei-infra.resources" (dict "resources" .Values.rerank.resources "lane" $lane "gpuCount" .Values.rerank.gpuCount) -}}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Values.rerank.name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "pattern-tei-infra.labels" $labelsArgs | nindent 4 }}
+spec:
+  replicas: {{ .Values.rerank.replicaCount }}
+  {{- with .Values.rerank.strategy }}
+  strategy:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
+  selector:
+    matchLabels:
+      {{- include "pattern-tei-infra.selectorLabels" $labelsArgs | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "pattern-tei-infra.selectorLabels" $labelsArgs | nindent 8 }}
+        {{- with .Values.rerank.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+      {{- with .Values.rerank.podAnnotations }}
+      annotations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+    spec:
+      {{- if and (eq $lane "gpu") .Values.rerank.runtimeClassName }}
+      runtimeClassName: {{ .Values.rerank.runtimeClassName | quote }}
+      {{- end }}
+      {{- with .Values.imagePullSecrets }}
+      imagePullSecrets:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      containers:
+        - name: rerank
+          image: {{ printf "%s:%s" $imageRepository .Values.rerank.image.tag | quote }}
+          imagePullPolicy: {{ .Values.rerank.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.rerank.containerPort }}
+              protocol: TCP
+          env:
+            {{- range $name, $value := .Values.rerank.env }}
+            - name: {{ $name }}
+              value: {{ $value | quote }}
+            {{- end }}
+          {{- with $resources }}
+          resources:
+            {{- . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.rerank.startupProbe }}
+          startupProbe:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.rerank.readinessProbe }}
+          readinessProbe:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+          {{- with .Values.rerank.livenessProbe }}
+          livenessProbe:
+            {{- toYaml . | nindent 12 }}
+          {{- end }}
+      {{- with .Values.rerank.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.rerank.tolerations }}
+      tolerations:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- with .Values.rerank.affinity }}
+      affinity:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}

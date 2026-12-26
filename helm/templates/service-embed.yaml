@@ -1,0 +1,20 @@
+{{- /* Embedder Service. Name matches the compose service/container name so
+       consumers call http://pattern-tei-embed:8080
+       (pattern-tei-infra/docker-compose.yml:38,68). */ -}}
+{{- $labelsArgs := dict "root" $ "name" .Values.embed.name "component" "embed" -}}
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Values.embed.name }}
+  namespace: {{ .Release.Namespace }}
+  labels:
+    {{- include "pattern-tei-infra.labels" $labelsArgs | nindent 4 }}
+spec:
+  type: {{ .Values.embed.service.type }}
+  selector:
+    {{- include "pattern-tei-infra.selectorLabels" $labelsArgs | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ .Values.embed.service.port }}
+      targetPort: http
+      protocol: TCP
