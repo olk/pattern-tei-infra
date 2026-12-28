@@ -9,7 +9,7 @@ Deploys the shared Text Embeddings Inference (TEI) sidecars for the pattern MCP 
 
 Both images are pulled from Docker Hub and serve the TEI HTTP API. The chart creates one Deployment and one ClusterIP Service per workload; it does not create Ingresses or other external exposure.
 
-This directory is the `pattern-tei-infra` Helm chart. Its defaults mirror the GPU lane of the source project's `docker-compose.yml` and pin both images to `1.2.1`. A single chart-wide `lane` value switches both workloads between GPU and CPU (default `gpu`); `embed.lane` and `rerank.lane` are optional per-workload overrides.
+This directory is the `pattern-tei-infra` Helm chart. Its defaults mirror the GPU lane of the source project's `docker/docker-compose.yml` and pin both images to `1.2.1`. A single chart-wide `lane` value switches both workloads between GPU and CPU (default `gpu`); `embed.lane` and `rerank.lane` are optional per-workload overrides.
 
 ## Prerequisites
 
@@ -165,17 +165,17 @@ Defaults come from the GPU lane of the source `pattern-tei-infra` project; in th
 
 | Item | Embedding (`pattern-tei-embed`) | Reranking (`pattern-tei-rerank`) |
 |---|---|---|
-| Compose service / container name | `pattern-tei-embed` `[Observed: pattern-tei-infra/docker-compose.yml:38-40]` | `pattern-tei-rerank` `[Observed: pattern-tei-infra/docker-compose.yml:76-78]` |
-| Published Docker Hub image (GPU lane) | `olkowa/pattern-tei-embed-gpu:1.2.1` `[Observed: pattern-tei-infra/README.md:109; pattern-tei-infra/Makefile:6,17]` | `olkowa/pattern-tei-rerank-gpu:1.2.1` `[Observed: pattern-tei-infra/README.md:110; pattern-tei-infra/Makefile:6,19]` |
-| Published Docker Hub image (CPU lane) | `olkowa/pattern-tei-embed-cpu:1.2.1` `[Observed: pattern-tei-infra/README.md:113; pattern-tei-infra/Makefile:6,21]` | `olkowa/pattern-tei-rerank-cpu:1.2.1` `[Observed: pattern-tei-infra/README.md:114; pattern-tei-infra/Makefile:6,23]` |
-| Compose default image fallback | `pattern-tei-embed-gpu:latest` `[Observed: pattern-tei-infra/docker-compose.yml:39]` | `pattern-tei-rerank-gpu:latest` `[Observed: pattern-tei-infra/docker-compose.yml:77]` |
-| Container port | `8080`; `PORT=${TEI_PORT:-8080}` `[Observed: pattern-tei-infra/docker-compose.yml:68]` | `8080`; `PORT=${TEI_RERANK_PORT:-8080}` `[Observed: pattern-tei-infra/docker-compose.yml:119]` |
-| Bind address | `HOSTNAME=0.0.0.0` `[Observed: pattern-tei-infra/docker-compose.yml:67]` | `HOSTNAME=0.0.0.0` `[Observed: pattern-tei-infra/docker-compose.yml:118]` |
-| Health check | `GET /health`, 30s interval, 5s timeout, 5 retries, 120s start period `[Observed: pattern-tei-infra/docker-compose.yml:69-74]` | `GET /health`, 30s interval, 5s timeout, 5 retries, 60s start period `[Observed: pattern-tei-infra/docker-compose.yml:120-125]` |
-| GPU requirement | CDI reservation `nvidia.com/gpu=all` `[Observed: pattern-tei-infra/docker-compose.yml:42-52]` | CDI reservation `nvidia.com/gpu=all` `[Observed: pattern-tei-infra/docker-compose.yml:80-88]` |
+| Compose service / container name | `pattern-tei-embed` `[Observed: pattern-tei-infra/docker/docker-compose.yml:38-40]` | `pattern-tei-rerank` `[Observed: pattern-tei-infra/docker/docker-compose.yml:76-78]` |
+| Published Docker Hub image (GPU lane) | `olkowa/pattern-tei-embed-gpu:1.2.1` `[Observed: pattern-tei-infra/README.md:101; pattern-tei-infra/Makefile:6,17]` | `olkowa/pattern-tei-rerank-gpu:1.2.1` `[Observed: pattern-tei-infra/README.md:102; pattern-tei-infra/Makefile:6,19]` |
+| Published Docker Hub image (CPU lane) | `olkowa/pattern-tei-embed-cpu:1.2.1` `[Observed: pattern-tei-infra/README.md:105; pattern-tei-infra/Makefile:6,21]` | `olkowa/pattern-tei-rerank-cpu:1.2.1` `[Observed: pattern-tei-infra/README.md:106; pattern-tei-infra/Makefile:6,23]` |
+| Compose default image fallback | `pattern-tei-embed-gpu:latest` `[Observed: pattern-tei-infra/docker/docker-compose.yml:39]` | `pattern-tei-rerank-gpu:latest` `[Observed: pattern-tei-infra/docker/docker-compose.yml:77]` |
+| Container port | `8080`; `PORT=${TEI_PORT:-8080}` `[Observed: pattern-tei-infra/docker/docker-compose.yml:68]` | `8080`; `PORT=${TEI_RERANK_PORT:-8080}` `[Observed: pattern-tei-infra/docker/docker-compose.yml:119]` |
+| Bind address | `HOSTNAME=0.0.0.0` `[Observed: pattern-tei-infra/docker/docker-compose.yml:67]` | `HOSTNAME=0.0.0.0` `[Observed: pattern-tei-infra/docker/docker-compose.yml:118]` |
+| Health check | `GET /health`, 30s interval, 5s timeout, 5 retries, 120s start period `[Observed: pattern-tei-infra/docker/docker-compose.yml:69-74]` | `GET /health`, 30s interval, 5s timeout, 5 retries, 60s start period `[Observed: pattern-tei-infra/docker/docker-compose.yml:120-125]` |
+| GPU requirement | CDI reservation `nvidia.com/gpu=all` `[Observed: pattern-tei-infra/docker/docker-compose.yml:42-52]` | CDI reservation `nvidia.com/gpu=all` `[Observed: pattern-tei-infra/docker/docker-compose.yml:80-88]` |
 | Baked model (no runtime model env) | `Qwen/Qwen3-Embedding-0.6B`; CMD `--model-id /data/embedding-model` `[Observed: pattern-tei-infra/Makefile:26; pattern-tei-infra/docker/Dockerfile.tei-embed-gpu:228]` | `Alibaba-NLP/gte-reranker-modernbert-base`; CMD `--model-id /data/reranker-model --dtype float32` `[Observed: pattern-tei-infra/README.md:29; pattern-tei-infra/docker/Dockerfile.tei-rerank-gpu:152-153]` |
 
-Compose places both containers on the same host with the same CDI `nvidia.com/gpu=all` reservation (`pattern-tei-infra/docker-compose.yml:52,88`), and its comments note an 11 GB card shared with the embedder (`pattern-tei-infra/docker-compose.yml:105`). The chart instead requests one `nvidia.com/gpu` per GPU-lane pod (`gpuCount: 1`, from `embed.gpuCount` / `rerank.gpuCount`); both GPU pods need two allocatable GPUs unless the cluster configures GPU sharing, and `lane: cpu` removes the limit.
+Compose places both containers on the same host with the same CDI `nvidia.com/gpu=all` reservation (`pattern-tei-infra/docker/docker-compose.yml:52,88`), and its comments note an 11 GB card shared with the embedder (`pattern-tei-infra/docker/docker-compose.yml:105`). The chart instead requests one `nvidia.com/gpu` per GPU-lane pod (`gpuCount: 1`, from `embed.gpuCount` / `rerank.gpuCount`); both GPU pods need two allocatable GPUs unless the cluster configures GPU sharing, and `lane: cpu` removes the limit.
 
 ### Runtime environment defaults
 
@@ -224,7 +224,7 @@ Both workloads on CPU:
 lane: cpu
 rerank:
   env:
-    MAX_BATCH_TOKENS: "4096"  # as in docker-compose.cpu.yml: about 2 GiB of memory instead of 3.7 GiB
+    MAX_BATCH_TOKENS: "4096"  # as in docker/docker-compose.cpu.yml: about 2 GiB of memory instead of 3.7 GiB
 ```
 
 Mixed deployment (embedder on GPU, reranker on CPU; the reverse works with `embed.lane: cpu`):

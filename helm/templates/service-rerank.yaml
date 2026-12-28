@@ -1,6 +1,6 @@
 {{- /* Reranker Service. Name matches the compose service/container name so
        consumers call http://pattern-tei-rerank:8080
-       (pattern-tei-infra/docker-compose.yml:76,96-98,119). */ -}}
+       (pattern-tei-infra/docker/docker-compose.yml:76,96-98,119). */ -}}
 {{- $labelsArgs := dict "root" $ "name" .Values.rerank.name "component" "rerank" -}}
 apiVersion: v1
 kind: Service

@@ -1,12 +1,12 @@
 # pattern-tei-infra values.
 # No Secret resources or credentials are included; all images come from public Docker Hub repositories.
-# Defaults reproduce the GPU lane of pattern-tei-infra/docker-compose.yml.
+# Defaults reproduce the GPU lane of pattern-tei-infra/docker/docker-compose.yml.
 # Single chart-wide switch: lane: gpu (default) or cpu.
 #   gpu -> -gpu image repo, nvidia.com/gpu: <gpuCount>, runtimeClassName
 #   cpu -> -cpu image repo, no nvidia.com/gpu limit, no runtimeClassName
 # embed.lane / rerank.lane optionally override it for one workload.
 # CPU lane consumers must cap their embedder client batch at 4
-# (pattern-tei-infra/docker-compose.cpu.yml:11-14).
+# (pattern-tei-infra/docker/docker-compose.cpu.yml:11-14).
 
 # The chart must be installed into this namespace (`helm ... -n ai`).
 # The Deployment templates' validate include fails the render when .Release.Namespace differs.
@@ -20,7 +20,7 @@ lane: gpu
 imagePullSecrets: []
 
 embed:
-  # pattern-tei-infra/docker-compose.yml:38 (service/container name).
+  # pattern-tei-infra/docker/docker-compose.yml:38 (service/container name).
   # Also used as the Service name so in-cluster DNS is pattern-tei-embed.ai.svc.
   name: pattern-tei-embed
   # Compose declares no replicas; 1 is a chart assumption.
@@ -39,21 +39,21 @@ embed:
   gpuCount: 1
   image:
     # Docker Hub repositories per lane: pattern-tei-infra/Makefile:17,21;
-    # README.md:109,113 (both lanes publish tag 1.2.1).
+    # README.md:101,105 (both lanes publish tag 1.2.1).
     gpuRepository: docker.io/olkowa/pattern-tei-embed-gpu
     cpuRepository: docker.io/olkowa/pattern-tei-embed-cpu
-    # Pinned to the published release tag: README.md:57,109; Makefile:6.
-    # The compose default fallback is pattern-tei-embed-gpu:latest (docker-compose.yml:39).
+    # Pinned to the published release tag: README.md:57,101; Makefile:6.
+    # The compose default fallback is pattern-tei-embed-gpu:latest (docker/docker-compose.yml:39).
     tag: "1.2.1"
     pullPolicy: IfNotPresent
-  # Mirrors PORT in the compose environment block (docker-compose.yml:68).
+  # Mirrors PORT in the compose environment block (docker/docker-compose.yml:68).
   containerPort: 8080
   service:
     # ClusterIP only: expose to other pods in the cluster (request scope).
     type: ClusterIP
-    # Consumers already call :8080 (docker-compose.yml:96-98).
+    # Consumers already call :8080 (docker/docker-compose.yml:96-98).
     port: 8080
-  # Compose environment block: pattern-tei-infra/docker-compose.yml:54-68.
+  # Compose environment block: pattern-tei-infra/docker/docker-compose.yml:54-68.
   # Keep env.PORT equal to containerPort.
   env:
     HF_HUB_OFFLINE: "1"
@@ -66,7 +66,7 @@ embed:
     PROMETHEUS_PORT: "0"
     HOSTNAME: "0.0.0.0"
     PORT: "8080"
-  # Compose reserves only the GPU via CDI (docker-compose.yml:45-52).
+  # Compose reserves only the GPU via CDI (docker/docker-compose.yml:45-52).
   # CPU/memory values are chart assumptions. The lane switch adds
   # nvidia.com/gpu: <gpuCount> to limits for lane=gpu only.
   resources:
@@ -77,7 +77,7 @@ embed:
       cpu: "4"
       memory: 8Gi
   # Compose healthcheck uses /health with start_period 120s and retries 5
-  # (pattern-tei-infra/docker-compose.yml:69-74). startupProbe budgets the
+  # (pattern-tei-infra/docker/docker-compose.yml:69-74). startupProbe budgets the
   # start_period plus the 5 x 30s retry interval: 270s (27 x 10s), so a slow
   # first model load (including one-time PTX JIT) is not killed at 120s.
   startupProbe:
@@ -111,7 +111,7 @@ embed:
   affinity: {}
 
 rerank:
-  # pattern-tei-infra/docker-compose.yml:76 (service/container name).
+  # pattern-tei-infra/docker/docker-compose.yml:76 (service/container name).
   # Also used as the Service name so in-cluster DNS is pattern-tei-rerank.ai.svc.
   name: pattern-tei-rerank
   # Compose declares no replicas; 1 is a chart assumption.
@@ -130,21 +130,21 @@ rerank:
   gpuCount: 1
   image:
     # Docker Hub repositories per lane: pattern-tei-infra/Makefile:19,23;
-    # README.md:110,114 (both lanes publish tag 1.2.1).
+    # README.md:102,106 (both lanes publish tag 1.2.1).
     gpuRepository: docker.io/olkowa/pattern-tei-rerank-gpu
     cpuRepository: docker.io/olkowa/pattern-tei-rerank-cpu
-    # Pinned to the published release tag: README.md:57,110; Makefile:6.
-    # The compose default fallback is pattern-tei-rerank-gpu:latest (docker-compose.yml:77).
+    # Pinned to the published release tag: README.md:57,102; Makefile:6.
+    # The compose default fallback is pattern-tei-rerank-gpu:latest (docker/docker-compose.yml:77).
     tag: "1.2.1"
     pullPolicy: IfNotPresent
-  # Mirrors PORT in the compose environment block (docker-compose.yml:119).
+  # Mirrors PORT in the compose environment block (docker/docker-compose.yml:119).
   containerPort: 8080
   service:
     # ClusterIP only: expose to other pods in the cluster (request scope).
     type: ClusterIP
-    # Consumers already call http://pattern-tei-rerank:8080 (docker-compose.yml:96-98).
+    # Consumers already call http://pattern-tei-rerank:8080 (docker/docker-compose.yml:96-98).
     port: 8080
-  # Compose environment block: pattern-tei-infra/docker-compose.yml:90-119.
+  # Compose environment block: pattern-tei-infra/docker/docker-compose.yml:90-119.
   # Keep env.PORT equal to containerPort; MAX_BATCH_TOKENS is the compose
   # OOM guard override (8192, not the image default 16384).
   env:
@@ -158,7 +158,7 @@ rerank:
     PROMETHEUS_PORT: "0"
     HOSTNAME: "0.0.0.0"
     PORT: "8080"
-  # Compose reserves only the GPU via CDI (docker-compose.yml:81-88).
+  # Compose reserves only the GPU via CDI (docker/docker-compose.yml:81-88).
   # CPU/memory values are chart assumptions. The lane switch adds
   # nvidia.com/gpu: <gpuCount> to limits for lane=gpu only.
   resources:
@@ -169,7 +169,7 @@ rerank:
       cpu: "4"
       memory: 8Gi
   # Compose healthcheck uses /health with start_period 60s and retries 5
-  # (pattern-tei-infra/docker-compose.yml:120-125). startupProbe budgets the
+  # (pattern-tei-infra/docker/docker-compose.yml:120-125). startupProbe budgets the
   # start_period plus the 5 x 30s retry interval: 210s (21 x 10s), so a slow
   # first model load is not killed at 60s.
   startupProbe:

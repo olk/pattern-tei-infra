@@ -1,8 +1,11 @@
-# CPU lane for the shared TEI stack: same services, -cpu pair, no GPU reservation.
-#   make docker-build-tei-cpu   # once: builds pattern-tei-{embed,rerank}-cpu:latest
-#   docker compose -f docker-compose.yml -f docker-compose.cpu.yml up -d
-#   # or via systemd: COMPOSE_FILE=docker-compose.yml:docker-compose.cpu.yml
-#   # in /etc/pattern-tei-infra/.env, then `sudo systemctl reload pattern-tei-infra`
+# CPU lane for the systemd stack: same services, -cpu pair, no GPU reservation.
+# Deployment copy of docker/docker-compose.cpu.yml; keep everything from
+# `services:` down identical in both files.
+#
+# Installed alongside the base file (inert unless selected). To select it, put
+# this line into /etc/pattern-tei-infra/.env, then run
+# `sudo systemctl reload pattern-tei-infra`:
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.cpu.yml
 #
 # The -cpu pair serves the same model repos as the GPU pair, so the consumers'
 # dense cache (manifest model_repo/onnx_variant) is shared — switching lanes

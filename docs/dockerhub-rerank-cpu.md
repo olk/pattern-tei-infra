@@ -146,20 +146,20 @@ the stage-1 fusion score alongside the cross-encoder logit.
 
 Part of the [pattern-tei-infra](https://github.com/olk/pattern-tei-infra) stack
 (recommended — shared Docker network `pattern-tei-shared`, DNS name `pattern-tei-rerank`).
-The CPU lane adds the overlay file (`-f docker-compose.cpu.yml`, or `make docker-up-cpu`):
+The CPU lane adds the overlay file (`-f docker/docker-compose.cpu.yml`, or `make docker-up-cpu`):
 
 ```bash
 git clone https://github.com/olk/pattern-tei-infra.git && cd pattern-tei-infra
-# Registry deploy: pin BOTH CPU images in .env so up/pull reuse them
+# Registry deploy: pin BOTH CPU images in docker/.env so up/pull reuse them
 # (defaults are local build names, not pullable refs).
-# systemd ignores the repo .env — install the same lines plus
+# systemd ignores docker/.env — install the same lines plus
 # COMPOSE_FILE=docker-compose.yml:docker-compose.cpu.yml in
 # /etc/pattern-tei-infra/.env (the unit's WorkingDirectory), or a
 # post-reboot start falls back to the unpullable local names.
 printf '%s\n' \
   'TEI_IMAGE_CPU=olkowa/pattern-tei-embed-cpu:latest' \
-  'TEI_RERANK_IMAGE_CPU=olkowa/pattern-tei-rerank-cpu:latest' > .env
-docker compose -f docker-compose.yml -f docker-compose.cpu.yml up -d
+  'TEI_RERANK_IMAGE_CPU=olkowa/pattern-tei-rerank-cpu:latest' > docker/.env
+docker compose -f docker/docker-compose.yml -f docker/docker-compose.cpu.yml up -d
 # ... or build locally first: make docker-build-tei-cpu && <same up command>
 ```
 
@@ -180,28 +180,28 @@ The container is ready after about 2 seconds (`WARMUP_TOKENS=0`).
 ## Operations
 
 ```bash
-# Update (registry deploy — requires TEI_IMAGE_CPU + TEI_RERANK_IMAGE_CPU in .env,
+# Update (registry deploy — requires TEI_IMAGE_CPU + TEI_RERANK_IMAGE_CPU in docker/.env,
 # or in /etc/pattern-tei-infra/.env under systemd; otherwise compose tries
 # to pull the local build names)
-docker compose -f pattern-tei-infra/docker-compose.yml -f pattern-tei-infra/docker-compose.cpu.yml pull
+docker compose -f pattern-tei-infra/docker/docker-compose.yml -f pattern-tei-infra/docker/docker-compose.cpu.yml pull
 
 # Logs
-docker compose -f pattern-tei-infra/docker-compose.yml -f pattern-tei-infra/docker-compose.cpu.yml logs -f pattern-tei-rerank
+docker compose -f pattern-tei-infra/docker/docker-compose.yml -f pattern-tei-infra/docker/docker-compose.cpu.yml logs -f pattern-tei-rerank
 
 # Health
 docker inspect --format '{{.State.Health.Status}}' pattern-tei-rerank
 
 # Re-enable a warmup pass (e.g. to smooth first-request latency)
-TEI_RERANK_WARMUP_TOKENS=512 docker compose -f pattern-tei-infra/docker-compose.yml -f pattern-tei-infra/docker-compose.cpu.yml up -d pattern-tei-rerank
+TEI_RERANK_WARMUP_TOKENS=512 docker compose -f pattern-tei-infra/docker/docker-compose.yml -f pattern-tei-infra/docker/docker-compose.cpu.yml up -d pattern-tei-rerank
 
 # Rerank texts of up to 8,192 tokens uncut. This needs a lot of memory: two
 # texts of that length took 10.5 GiB.
-TEI_RERANK_MAX_BATCH_TOKENS=8192 docker compose -f pattern-tei-infra/docker-compose.yml -f pattern-tei-infra/docker-compose.cpu.yml up -d pattern-tei-rerank
+TEI_RERANK_MAX_BATCH_TOKENS=8192 docker compose -f pattern-tei-infra/docker/docker-compose.yml -f pattern-tei-infra/docker/docker-compose.cpu.yml up -d pattern-tei-rerank
 
 # Pin a version (both images — the stack always runs the pair)
 TEI_IMAGE_CPU=olkowa/pattern-tei-embed-cpu:1.2.1 \
 TEI_RERANK_IMAGE_CPU=olkowa/pattern-tei-rerank-cpu:1.2.1 \
-  docker compose -f pattern-tei-infra/docker-compose.yml -f pattern-tei-infra/docker-compose.cpu.yml up -d
+  docker compose -f pattern-tei-infra/docker/docker-compose.yml -f pattern-tei-infra/docker/docker-compose.cpu.yml up -d
 ```
 
 Healthcheck: `GET /health`, 60 s `start_period`. No `/data` mounts — weights

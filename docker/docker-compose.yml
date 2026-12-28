@@ -17,20 +17,20 @@
 # creation). Existing deployments: drop the now-unused volumes with
 # `docker volume rm pattern-tei-infra_tei-embed-data pattern-tei-infra_tei-rerank-data`.
 #
-# Usage:
-#   make docker-build-tei          # once: build the GPU pair
-#   docker compose up -d           # this file (GPU lane)
-#   # CPU lane instead:
-#   make docker-build-tei-cpu      # once: build the CPU pair
-#   docker compose -f docker-compose.yml -f docker-compose.cpu.yml up -d
-#   # or via systemd: systemctl start pattern-tei-infra
-#   # (CPU lane under systemd: COMPOSE_FILE=docker-compose.yml:docker-compose.cpu.yml
-#   # in /etc/pattern-tei-infra/.env — see pattern-tei-infra.service)
+# Usage (from the repo root; image pins and tunables go into docker/.env):
+#   make docker-build-tei       # once: build the GPU pair
+#   make docker-up-gpu          # docker compose -f docker/docker-compose.yml up -d
+#   make docker-build-tei-cpu   # CPU lane instead; once: build the CPU pair
+#   make docker-up-cpu          # the same, plus -f docker/docker-compose.cpu.yml
+#
+# systemd runs the copy in systemd/docker-compose.yml, installed to
+# /etc/pattern-tei-infra/. Both files describe the same stack: run one or the
+# other, and keep everything from `name:` down identical in both.
 #
 # Image overrides (for registry-based deploys):
 #   TEI_IMAGE=olkowa/pattern-tei-embed-gpu:1.2.1 TEI_RERANK_IMAGE=olkowa/pattern-tei-rerank-gpu:1.2.1 \
-#     docker compose up -d
-#   (CPU lane: TEI_IMAGE_CPU / TEI_RERANK_IMAGE_CPU with the -cpu repos, plus -f docker-compose.cpu.yml)
+#     docker compose -f docker/docker-compose.yml up -d
+#   (CPU lane: TEI_IMAGE_CPU / TEI_RERANK_IMAGE_CPU with the -cpu repos, plus -f docker/docker-compose.cpu.yml)
 
 name: pattern-tei-infra
 

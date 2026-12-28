@@ -133,16 +133,16 @@ Part of the [pattern-tei-infra](https://github.com/olk/pattern-tei-infra) stack
 
 ```bash
 git clone https://github.com/olk/pattern-tei-infra.git && cd pattern-tei-infra
-# Registry deploy: pin BOTH images in .env so up/pull reuse them
+# Registry deploy: pin BOTH images in docker/.env so up/pull reuse them
 # (defaults are local build names, not pullable refs).
-# systemd ignores the repo .env — install the same two lines in
+# systemd ignores docker/.env — install the same two lines in
 # /etc/pattern-tei-infra/.env (the unit's WorkingDirectory), or a
 # post-reboot start falls back to the unpullable local names.
 printf '%s\n' \
   'TEI_IMAGE=olkowa/pattern-tei-embed-gpu:1.2.1' \
-  'TEI_RERANK_IMAGE=olkowa/pattern-tei-rerank-gpu:1.2.1' > .env
-docker compose up -d
-# ... or build locally first: make docker-build-tei && docker compose up -d
+  'TEI_RERANK_IMAGE=olkowa/pattern-tei-rerank-gpu:1.2.1' > docker/.env
+docker compose -f docker/docker-compose.yml up -d
+# ... or build locally first: make docker-build-tei && <same up command>
 ```
 
 Or standalone (no MCP consumer — needs GPU access):
@@ -171,13 +171,13 @@ one-time PTX JIT compile.
 ## Operations
 
 ```bash
-# Update (registry deploy — requires TEI_IMAGE + TEI_RERANK_IMAGE in .env,
+# Update (registry deploy — requires TEI_IMAGE + TEI_RERANK_IMAGE in docker/.env,
 # or in /etc/pattern-tei-infra/.env under systemd; otherwise compose tries
 # to pull the local build names)
-docker compose -f pattern-tei-infra/docker-compose.yml pull
+docker compose -f pattern-tei-infra/docker/docker-compose.yml pull
 
 # Logs
-docker compose -f pattern-tei-infra/docker-compose.yml logs -f pattern-tei-rerank
+docker compose -f pattern-tei-infra/docker/docker-compose.yml logs -f pattern-tei-rerank
 
 # Health
 docker inspect --format '{{.State.Health.Status}}' pattern-tei-rerank
@@ -185,7 +185,7 @@ docker inspect --format '{{.State.Health.Status}}' pattern-tei-rerank
 # Pin a version (both images — the stack always runs the pair)
 TEI_IMAGE=olkowa/pattern-tei-embed-gpu:1.2.1 \
 TEI_RERANK_IMAGE=olkowa/pattern-tei-rerank-gpu:1.2.1 \
-  docker compose -f pattern-tei-infra/docker-compose.yml up -d
+  docker compose -f pattern-tei-infra/docker/docker-compose.yml up -d
 ```
 
 Healthcheck: `GET /health`, 60 s `start_period`. No `/data` mounts — weights

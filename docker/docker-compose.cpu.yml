@@ -1,0 +1,31 @@
+# CPU lane for the shared TEI stack: same services, -cpu pair, no GPU reservation.
+#   make docker-build-tei-cpu   # once: builds pattern-tei-{embed,rerank}-cpu:latest
+#   make docker-up-cpu          # this file merged over docker-compose.yml
+# systemd runs the copy in systemd/docker-compose.cpu.yml; keep everything from
+# `services:` down identical in both files.
+#
+# The -cpu pair serves the same model repos as the GPU pair, so the consumers'
+# dense cache (manifest model_repo/onnx_variant) is shared — switching lanes
+# never forces a re-embed.
+#
+# Consumers must size their client batch to 4 against this lane (candle-on-CPU
+# caps the embed model's max_batch_requests at 4; larger client batches still
+# work but are split into sequential sub-batches inside one HTTP request,
+# which risks the client timeout on long ones).
+#
+# `deploy: !reset {}` drops the base file's CDI GPU reservation (Compose
+# `!reset` tag: reset the value instead of merging). Without it the stack
+# would not start on a GPU-less host.
+services:
+  pattern-tei-embed:
+    image: ${TEI_IMAGE_CPU:-pattern-tei-embed-cpu:latest}
+    deploy: !reset {}
+
+  pattern-tei-rerank:
+    image: ${TEI_RERANK_IMAGE_CPU:-pattern-tei-rerank-cpu:latest}
+    deploy: !reset {}
+    environment:
+      # ONNX Runtime keeps its working memory. With 4096 instead of the base
+      # file's 8192 that is 2 GiB instead of 3.7 GiB, at the same scores and no
+      # loss of speed. The longest text a pattern server sends has 2,222 tokens.
+      - MAX_BATCH_TOKENS=${TEI_RERANK_MAX_BATCH_TOKENS:-4096}

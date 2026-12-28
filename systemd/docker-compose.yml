@@ -1,0 +1,114 @@
+# Production Compose for systemd deployment — GPU lane (the default).
+#
+# Deployment copy of docker/docker-compose.yml. It is the same stack, not a
+# second one: the pattern MCP servers reach exactly one TEI pair by container
+# name over `pattern-tei-shared`. Run the stack from here or from a checkout,
+# not both, and keep everything from `name:` down identical in both files.
+#
+#   - No `build:` sections. TEI_IMAGE / TEI_RERANK_IMAGE in the installed .env
+#     name the published images; without them the defaults below expect local
+#     builds (`make docker-build-tei`).
+#   - CPU lane: docker-compose.cpu.yml next to this file, selected by
+#     COMPOSE_FILE in the installed .env.
+#   - No /data mounts: weights are baked into the images, and a named volume
+#     would hide later image updates (volumes seed from the image only on first
+#     creation). Existing deployments: drop the now-unused volumes with
+#     `docker volume rm pattern-tei-infra_tei-embed-data pattern-tei-infra_tei-rerank-data`.
+#
+# Installed at: /etc/pattern-tei-infra/docker-compose.yml (see systemd/README.md)
+
+name: pattern-tei-infra
+
+services:
+  pattern-tei-embed:
+    image: ${TEI_IMAGE:-pattern-tei-embed-gpu:latest}
+    container_name: pattern-tei-embed
+    restart: unless-stopped
+    # CUDA is required (the sidecars refuse to start without it). CDI form: the
+    # daemon's default runtime is runc, and CDI works under it without a runtime
+    # override. `nvidia.com/gpu=all` is a device name in /var/run/cdi/nvidia.yaml.
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: cdi
+              capabilities: [gpu]
+              device_ids:
+                - nvidia.com/gpu=all
+    networks: [pattern-tei-shared]
+    environment:
+      - HF_HUB_OFFLINE=1
+      - HUGGINGFACE_HUB_CACHE=/data
+      # TEI tunables — clap env fallbacks. Compose overrides Dockerfile ENV.
+      # Invariant: EMBEDDER_BATCH_SIZE (client) ≤ MAX_CLIENT_BATCH_SIZE ≤ MAX_CONCURRENT_REQUESTS.
+      - MAX_CONCURRENT_REQUESTS=${TEI_MAX_CONCURRENT_REQUESTS:-32}
+      - MAX_BATCH_TOKENS=${TEI_MAX_BATCH_TOKENS:-8192}
+      - MAX_CLIENT_BATCH_SIZE=${TEI_MAX_CLIENT_BATCH_SIZE:-32}
+      - AUTO_TRUNCATE=${TEI_AUTO_TRUNCATE:-true}
+      # 0 skips the synthetic startup warmup pass via PR #884 (the 131 s
+      # measured startup cost); values > MAX_BATCH_TOKENS are rejected.
+      - WARMUP_TOKENS=${TEI_WARMUP_TOKENS:-0}
+      - PROMETHEUS_PORT=${TEI_PROMETHEUS_PORT:-0}
+      - HOSTNAME=${TEI_HOSTNAME:-0.0.0.0}
+      - PORT=${TEI_PORT:-8080}
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/health || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 120s
+
+  pattern-tei-rerank:
+    image: ${TEI_RERANK_IMAGE:-pattern-tei-rerank-gpu:latest}
+    container_name: pattern-tei-rerank
+    restart: unless-stopped
+    # CUDA is required (see the embedder's deploy comment).
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: cdi
+              capabilities: [gpu]
+              device_ids:
+                - nvidia.com/gpu=all
+    networks: [pattern-tei-shared]
+    environment:
+      - HF_HUB_OFFLINE=1
+      - HUGGINGFACE_HUB_CACHE=/data
+      # TEI reranker tunables — clap env fallbacks. Compose overrides Dockerfile ENV.
+      # Invariant: MAX_CLIENT_BATCH_SIZE must be ≥ bm25_top_k + dense_top_k
+      # (up to 40 with RETRIEVAL_BM25_TOP_K=20 / RETRIEVAL_DENSE_TOP_K=20).
+      # NOTE: PORT here must match the RERANKER_BASE_URL used by the MCP server
+      # (compose env or config.json default: http://pattern-tei-rerank:8080).
+      # If you change PORT, update those URLs accordingly.
+      # 64: /rerank consumes one queue slot per text, so this must be ≥ the
+      # number of texts in one rerank request (image default; was 32 here,
+      # which undercut MAX_CLIENT_BATCH_SIZE=48 below).
+      - MAX_CONCURRENT_REQUESTS=${TEI_RERANK_MAX_CONCURRENT_REQUESTS:-64}
+      # OOM guard (2026-11-27): the no-flash f32 cross-encoder needs ~3.2 GB
+      # transient attention per 8k-token pair; a 16384token batch of two long
+      # pairs overflows an 11 GB card shared with the embedder
+      # (CUDA_ERROR_OUT_OF_MEMORY → consumer ERR_008, twice observed on the
+      # design-pattern-mcp dev stack). 8192 bounds a batch to one full-length
+      # pair worst case and equals the model max, so truncation is unchanged;
+      # scores unchanged, only more forward passes. Shared infra: applies to
+      # all pattern-server consumers; override with TEI_RERANK_MAX_BATCH_TOKENS.
+      - MAX_BATCH_TOKENS=${TEI_RERANK_MAX_BATCH_TOKENS:-8192}
+      - MAX_CLIENT_BATCH_SIZE=${TEI_RERANK_MAX_CLIENT_BATCH_SIZE:-48}
+      - AUTO_TRUNCATE=${TEI_RERANK_AUTO_TRUNCATE:-true}
+      # 0 skips the synthetic startup warmup pass via PR #884 (the 78 s
+      # measured cost); values > MAX_BATCH_TOKENS are rejected.
+      - WARMUP_TOKENS=${TEI_RERANK_WARMUP_TOKENS:-0}
+      - PROMETHEUS_PORT=${TEI_RERANK_PROMETHEUS_PORT:-0}
+      - HOSTNAME=${TEI_RERANK_HOSTNAME:-0.0.0.0}
+      - PORT=${TEI_RERANK_PORT:-8080}
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/health || exit 1"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+
+networks:
+  pattern-tei-shared:
+    name: pattern-tei-shared

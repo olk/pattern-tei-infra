@@ -1,6 +1,6 @@
 # pattern-tei-infra: shared TEI sidecar images (GPU + CPU lanes).
-COMPOSE := docker compose -f docker-compose.yml
-COMPOSE_CPU := docker compose -f docker-compose.yml -f docker-compose.cpu.yml
+COMPOSE := docker compose -f docker/docker-compose.yml
+COMPOSE_CPU := $(COMPOSE) -f docker/docker-compose.cpu.yml
 
 # Release tag for the :$(VERSION) image tags (and the registry pushes).
 VERSION ?= 1.2.1
