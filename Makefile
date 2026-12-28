@@ -3,10 +3,10 @@ COMPOSE := docker compose -f docker-compose.yml
 COMPOSE_CPU := docker compose -f docker-compose.yml -f docker-compose.cpu.yml
 
 # Release tag for the :$(VERSION) image tags (and the registry pushes).
-VERSION ?= 1.2.0
+VERSION ?= 1.2.1
 
 # Local image names: the lane is part of the NAME, never the tag. The -gpu
-# pair (CUDA) and the -cpu pair (candle) both carry :$(VERSION) and :latest;
+# pair (CUDA) and the -cpu pair both carry :$(VERSION) and :latest;
 # the compose files default to :latest. Both pairs are published to Docker
 # Hub + GHCR under the same $(VERSION), keeping the -gpu/-cpu suffix in the
 # repo name.

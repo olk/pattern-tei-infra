@@ -1,6 +1,6 @@
 {{- include "pattern-tei-infra.validate" . -}}
-{{- /* Reranker Deployment. lane: gpu (default) uses docker.io/olkowa/pattern-tei-rerank-gpu:1.2.0
-       (README.md:87); lane: cpu uses docker.io/olkowa/pattern-tei-rerank-cpu:1.2.0 (README.md:91). */ -}}
+{{- /* Reranker Deployment. lane: gpu (default) uses docker.io/olkowa/pattern-tei-rerank-gpu:1.2.1
+       (README.md:110); lane: cpu uses docker.io/olkowa/pattern-tei-rerank-cpu:1.2.1 (README.md:114). */ -}}
 {{- $lane := default .Values.lane .Values.rerank.lane -}}
 {{- $labelsArgs := dict "root" $ "name" .Values.rerank.name "component" "rerank" -}}
 {{- $imageRepository := include "pattern-tei-infra.laneImage" (dict "component" "rerank" "workload" .Values.rerank "lane" $lane) -}}

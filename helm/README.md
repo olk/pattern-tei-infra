@@ -9,7 +9,7 @@ Deploys the shared Text Embeddings Inference (TEI) sidecars for the pattern MCP 
 
 Both images are pulled from Docker Hub and serve the TEI HTTP API. The chart creates one Deployment and one ClusterIP Service per workload; it does not create Ingresses or other external exposure.
 
-This directory is the `pattern-tei-infra` Helm chart. Its defaults mirror the GPU lane of the source project's `docker-compose.yml` and pin both images to `1.2.0`. A single chart-wide `lane` value switches both workloads between GPU and CPU (default `gpu`); `embed.lane` and `rerank.lane` are optional per-workload overrides.
+This directory is the `pattern-tei-infra` Helm chart. Its defaults mirror the GPU lane of the source project's `docker-compose.yml` and pin both images to `1.2.1`. A single chart-wide `lane` value switches both workloads between GPU and CPU (default `gpu`); `embed.lane` and `rerank.lane` are optional per-workload overrides.
 
 ## Prerequisites
 
@@ -22,8 +22,8 @@ This directory is the `pattern-tei-infra` Helm chart. Its defaults mirror the GP
 
 - Default GPU lane: at least two allocatable `nvidia.com/gpu` devices, exposed through an NVIDIA device plugin / GPU Operator, and a container runtime configured for NVIDIA GPUs. With the default chart-wide `lane: gpu`, each workload requests `gpuCount: 1` (`nvidia.com/gpu: 1`; compose instead reserves the CDI `nvidia.com/gpu=all` capability for both containers) and renders `runtimeClassName: nvidia` (the `nvidia` RuntimeClass exists on this cluster; check with `kubectl get runtimeclass nvidia`). The GPU image entrypoint exits if `nvidia-smi` is not injected into the container; set `runtimeClassName: ""` if the GPU runtime is the cluster default. `lane: cpu` (chart-wide, or an `embed.lane` / `rerank.lane` override) needs no GPU or NVIDIA runtime (see [CPU lane](#cpu-lane-and-mixed-lanes)).
 - Network access to Docker Hub to pull (both lanes are public):
-  - `docker.io/olkowa/pattern-tei-embed-gpu:1.2.0` and `docker.io/olkowa/pattern-tei-embed-cpu:1.2.0`
-  - `docker.io/olkowa/pattern-tei-rerank-gpu:1.2.0` and `docker.io/olkowa/pattern-tei-rerank-cpu:1.2.0`
+  - `docker.io/olkowa/pattern-tei-embed-gpu:1.2.1` and `docker.io/olkowa/pattern-tei-embed-cpu:1.2.1`
+  - `docker.io/olkowa/pattern-tei-rerank-gpu:1.2.1` and `docker.io/olkowa/pattern-tei-rerank-cpu:1.2.1`
 
   All four repositories are public; no image pull secret or Hugging Face token is required at runtime. Model weights are baked into the images and containers run with `HF_HUB_OFFLINE=1`.
 
@@ -41,7 +41,7 @@ Run from the chart directory (`pattern-tei-infra/`):
 helm install pattern-tei . --namespace ai
 ```
 
-Defaults set the chart-wide `lane: gpu` (`embed.lane` and `rerank.lane` are empty, inheriting it): each workload uses its Docker Hub `-gpu:1.2.0` image, requests `nvidia.com/gpu: 1`, and renders `runtimeClassName: nvidia` (the `nvidia` RuntimeClass exists on this cluster). For the CPU lane or a mixed deployment, set `lane: cpu` or an `embed.lane` / `rerank.lane` override (see [CPU lane](#cpu-lane-and-mixed-lanes)); on a cluster where the GPU runtime is the cluster default, set `runtimeClassName: ""` for the GPU workloads.
+Defaults set the chart-wide `lane: gpu` (`embed.lane` and `rerank.lane` are empty, inheriting it): each workload uses its Docker Hub `-gpu:1.2.1` image, requests `nvidia.com/gpu: 1`, and renders `runtimeClassName: nvidia` (the `nvidia` RuntimeClass exists on this cluster). For the CPU lane or a mixed deployment, set `lane: cpu` or an `embed.lane` / `rerank.lane` override (see [CPU lane](#cpu-lane-and-mixed-lanes)); on a cluster where the GPU runtime is the cluster default, set `runtimeClassName: ""` for the GPU workloads.
 
 This creates:
 
@@ -128,7 +128,7 @@ All defaults are in [`values.yaml`](./values.yaml). Common values:
 | `embed.lane` / `rerank.lane` | `""` (inherit) | Optional per-workload override of `lane` (`gpu` or `cpu`); empty inherits the top-level `lane`. |
 | `embed.image.gpuRepository` / `cpuRepository` | `docker.io/olkowa/pattern-tei-embed-gpu` / `docker.io/olkowa/pattern-tei-embed-cpu` | Embedder Docker Hub repositories; `embed.lane` selects one. |
 | `rerank.image.gpuRepository` / `cpuRepository` | `docker.io/olkowa/pattern-tei-rerank-gpu` / `docker.io/olkowa/pattern-tei-rerank-cpu` | Reranker Docker Hub repositories; `rerank.lane` selects one. |
-| `embed.image.tag` / `rerank.image.tag` | `1.2.0` | Published tag used for both lanes. |
+| `embed.image.tag` / `rerank.image.tag` | `1.2.1` | Published tag used for both lanes. |
 | `embed.containerPort` / `rerank.containerPort` | `8080` | Container port; keep `env.PORT` equal to this value. |
 | `embed.service` / `rerank.service` | `type: ClusterIP`, `port: 8080` | In-cluster Service exposure. |
 | `embed.env` / `rerank.env` | GPU-lane compose values | TEI runtime settings (see table below). |
@@ -166,14 +166,14 @@ Defaults come from the GPU lane of the source `pattern-tei-infra` project; in th
 | Item | Embedding (`pattern-tei-embed`) | Reranking (`pattern-tei-rerank`) |
 |---|---|---|
 | Compose service / container name | `pattern-tei-embed` `[Observed: pattern-tei-infra/docker-compose.yml:38-40]` | `pattern-tei-rerank` `[Observed: pattern-tei-infra/docker-compose.yml:76-78]` |
-| Published Docker Hub image (GPU lane) | `olkowa/pattern-tei-embed-gpu:1.2.0` `[Observed: pattern-tei-infra/README.md:86; pattern-tei-infra/Makefile:6,17]` | `olkowa/pattern-tei-rerank-gpu:1.2.0` `[Observed: pattern-tei-infra/README.md:87; pattern-tei-infra/Makefile:6,19]` |
-| Published Docker Hub image (CPU lane) | `olkowa/pattern-tei-embed-cpu:1.2.0` `[Observed: pattern-tei-infra/README.md:90; pattern-tei-infra/Makefile:6,21]` | `olkowa/pattern-tei-rerank-cpu:1.2.0` `[Observed: pattern-tei-infra/README.md:91; pattern-tei-infra/Makefile:6,23]` |
+| Published Docker Hub image (GPU lane) | `olkowa/pattern-tei-embed-gpu:1.2.1` `[Observed: pattern-tei-infra/README.md:109; pattern-tei-infra/Makefile:6,17]` | `olkowa/pattern-tei-rerank-gpu:1.2.1` `[Observed: pattern-tei-infra/README.md:110; pattern-tei-infra/Makefile:6,19]` |
+| Published Docker Hub image (CPU lane) | `olkowa/pattern-tei-embed-cpu:1.2.1` `[Observed: pattern-tei-infra/README.md:113; pattern-tei-infra/Makefile:6,21]` | `olkowa/pattern-tei-rerank-cpu:1.2.1` `[Observed: pattern-tei-infra/README.md:114; pattern-tei-infra/Makefile:6,23]` |
 | Compose default image fallback | `pattern-tei-embed-gpu:latest` `[Observed: pattern-tei-infra/docker-compose.yml:39]` | `pattern-tei-rerank-gpu:latest` `[Observed: pattern-tei-infra/docker-compose.yml:77]` |
 | Container port | `8080`; `PORT=${TEI_PORT:-8080}` `[Observed: pattern-tei-infra/docker-compose.yml:68]` | `8080`; `PORT=${TEI_RERANK_PORT:-8080}` `[Observed: pattern-tei-infra/docker-compose.yml:119]` |
 | Bind address | `HOSTNAME=0.0.0.0` `[Observed: pattern-tei-infra/docker-compose.yml:67]` | `HOSTNAME=0.0.0.0` `[Observed: pattern-tei-infra/docker-compose.yml:118]` |
 | Health check | `GET /health`, 30s interval, 5s timeout, 5 retries, 120s start period `[Observed: pattern-tei-infra/docker-compose.yml:69-74]` | `GET /health`, 30s interval, 5s timeout, 5 retries, 60s start period `[Observed: pattern-tei-infra/docker-compose.yml:120-125]` |
 | GPU requirement | CDI reservation `nvidia.com/gpu=all` `[Observed: pattern-tei-infra/docker-compose.yml:42-52]` | CDI reservation `nvidia.com/gpu=all` `[Observed: pattern-tei-infra/docker-compose.yml:80-88]` |
-| Baked model (no runtime model env) | `Qwen/Qwen3-Embedding-0.6B`; CMD `--model-id /data/embedding-model` `[Observed: pattern-tei-infra/Makefile:26; pattern-tei-infra/docker/Dockerfile.tei-embed-gpu:228]` | `Alibaba-NLP/gte-reranker-modernbert-base`; CMD `--model-id /data/reranker-model --dtype float32` `[Observed: pattern-tei-infra/README.md:24; pattern-tei-infra/docker/Dockerfile.tei-rerank-gpu:152-153]` |
+| Baked model (no runtime model env) | `Qwen/Qwen3-Embedding-0.6B`; CMD `--model-id /data/embedding-model` `[Observed: pattern-tei-infra/Makefile:26; pattern-tei-infra/docker/Dockerfile.tei-embed-gpu:228]` | `Alibaba-NLP/gte-reranker-modernbert-base`; CMD `--model-id /data/reranker-model --dtype float32` `[Observed: pattern-tei-infra/README.md:29; pattern-tei-infra/docker/Dockerfile.tei-rerank-gpu:152-153]` |
 
 Compose places both containers on the same host with the same CDI `nvidia.com/gpu=all` reservation (`pattern-tei-infra/docker-compose.yml:52,88`), and its comments note an 11 GB card shared with the embedder (`pattern-tei-infra/docker-compose.yml:105`). The chart instead requests one `nvidia.com/gpu` per GPU-lane pod (`gpuCount: 1`, from `embed.gpuCount` / `rerank.gpuCount`); both GPU pods need two allocatable GPUs unless the cluster configures GPU sharing, and `lane: cpu` removes the limit.
 
@@ -215,13 +215,16 @@ Keep `env.PORT` equal to `containerPort`. If you change the port, also update th
 
 ### CPU lane and mixed lanes
 
-The chart-wide `lane` switch (`gpu` default, `cpu`) selects the Docker Hub `-cpu:1.2.0` repositories for both workloads, removes `nvidia.com/gpu` from limits, and omits `runtimeClassName`; no GPU or NVIDIA runtime is needed. The CPU images serve the same model repositories as the GPU lane, and clients must cap embedder batches at 4. Set `embed.lane` or `rerank.lane` only to override one workload.
+The chart-wide `lane` switch (`gpu` default, `cpu`) selects the Docker Hub `-cpu:1.2.1` repositories for both workloads, removes `nvidia.com/gpu` from limits, and omits `runtimeClassName`; no GPU or NVIDIA runtime is needed. The CPU images serve the same model repositories as the GPU lane, and clients must cap embedder batches at 4. Set `embed.lane` or `rerank.lane` only to override one workload.
 
 Both workloads on CPU:
 
 ```yaml
 # values-cpu.yaml
 lane: cpu
+rerank:
+  env:
+    MAX_BATCH_TOKENS: "4096"  # as in docker-compose.cpu.yml: about 2 GiB of memory instead of 3.7 GiB
 ```
 
 Mixed deployment (embedder on GPU, reranker on CPU; the reverse works with `embed.lane: cpu`):
@@ -253,8 +256,8 @@ helm install pattern-tei . --namespace ai --set rerank.lane=cpu
 
 Rendered lane behavior:
 
-- `lane: gpu` -> `docker.io/olkowa/pattern-tei-<service>-gpu:1.2.0`, `nvidia.com/gpu: <gpuCount>` in `limits`, and `runtimeClassName` (`nvidia` by default).
-- `lane: cpu` -> `docker.io/olkowa/pattern-tei-<service>-cpu:1.2.0`, no `nvidia.com/gpu`, and no `runtimeClassName`.
+- `lane: gpu` -> `docker.io/olkowa/pattern-tei-<service>-gpu:1.2.1`, `nvidia.com/gpu: <gpuCount>` in `limits`, and `runtimeClassName` (`nvidia` by default).
+- `lane: cpu` -> `docker.io/olkowa/pattern-tei-<service>-cpu:1.2.1`, no `nvidia.com/gpu`, and no `runtimeClassName`.
 
 ## Troubleshooting
 
